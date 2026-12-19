@@ -1,0 +1,105 @@
+Lean (version 4.12.0, x86_64-w64-windows-gnu, commit dc2533473114, Release)
+Mathlib lake-manifest.json SHA256 8462328cde74030ab31d72230ccef17aefcd8aa51710f5ec46171f24debdc87a
+Compile SparseSelection.lean
+Compile Word.lean
+Compile Cuts.lean
+Compile Length.lean
+Compile Estimate.lean
+def GroupAnd.eval : {ι G : Type} → [inst : Group G] → (ι → Bool) → Program ι G → G :=
+fun {ι G} [Group G] b x =>
+  List.brecOn x fun x f =>
+    (match (motive := (x : Program ι G) → List.below x → G) x with
+      | [] => fun x => 1
+      | (x, f) :: p => fun x_1 => f (b x) * x_1.1)
+      f
+def GroupAnd.ComputesAND : {ι G : Type} → [inst : Group G] → Program ι G → Set G → Prop :=
+fun {ι G} [Group G] p accept => ∀ (b : ι → Bool), eval b p ∈ accept ↔ ∀ (i : ι), b i = true
+inductive GroupAnd.Pieces : {ι G : Type} → Finset ι → Word ι G → Prop
+number of parameters: 3
+constructors:
+GroupAnd.Pieces.one : ∀ {ι G : Type} {s : Finset ι} (w : Word ι G) (u : List G),
+  u ≠ [] → (∀ x ∈ s, traceOf x w = u) → (∀ x ∈ s, ∀ y ∈ s, x ≠ y → ¬arc w x y) → Pieces s w
+GroupAnd.Pieces.join : ∀ {ι G : Type} {s : Finset ι} {w v : Word ι G}, Pieces s w → Pieces s v → Pieces s (w ++ v)
+def GroupAnd.Valid : {ι G : Type} → Finset ι → Block ι G → Prop :=
+fun {ι G} s b => b.track ≠ [] ∧ ∀ x ∈ s, traceOf x b.word = b.track
+def GroupAnd.Success : {ι G : Type} → Finset ι → ℕ → List (Block ι G) → Prop :=
+fun {ι G} s q w => ∃ t ⊆ s, t.card = q ∧ ∀ b ∈ w, Pieces t b.word
+def GroupAnd.bound : ℕ → ℕ → ℕ :=
+fun q x =>
+  Nat.brecOn x fun x f =>
+    (match (motive := (x : ℕ) → Nat.below x → ℕ) x with
+      | 0 => fun x => q - 1
+      | d.succ => fun x => (q - 1) * (1 + 2 * (d + 1) * x.1))
+      f
+def GroupAnd.budget : ℕ → ℕ → ℕ → ℕ :=
+fun g q x =>
+  Nat.brecOn x fun x f =>
+    (match (motive := (x : ℕ) → Nat.below x → ℕ) x with
+      | 0 => fun x => 0
+      | t.succ => fun x => x.1 + g ^ (t + 1) * bound q t)
+      f
+GroupAnd.choose_free {ι : Type} (R : ι → ι → Prop) (k : ℕ) (s : Finset ι) (n : ℕ)
+  (hdeg : ∀ x ∈ s, (Finset.filter (R x) s).card ≤ k) (hs : (n - 1) * (1 + 2 * k) < s.card) :
+  ∃ t ⊆ s, t.card = n ∧ ∀ x ∈ t, ∀ y ∈ t, x ≠ y → ¬R x y
+GroupAnd.runs {ι G : Type} [Monoid G] (s : Finset ι) (w : Word ι G) (a : List G) (ha : a ≠ [])
+  (eq : ∀ y ∈ s, traceOf y w = a) (free : ∀ x ∈ s, ∀ y ∈ s, x ≠ y → ¬arc w x y) : product s w = a.prod ^ s.card
+GroupAnd.fracture {ι G : Type} (u v : Word ι G) (a : List G) (s : Finset ι) (eq : ∀ y ∈ s, traceOf y (u ++ v) = a)
+  (j : ℕ) (hj : j ∈ Finset.range (a.length - 1)) :
+  Valid (part s u v j) { word := u, track := List.take (j + 1) a } ∧
+    Valid (part s u v j) { word := v, track := List.drop (j + 1) a }
+GroupAnd.refine_one {ι G : Type} (p r : List (Block ι G)) (b : Block ι G) (s : Finset ι) (q k j : ℕ)
+  (good : ∀ z ∈ p ++ b :: r, Valid s z) (hj : j ∈ Finset.range (b.track.length - 1))
+  (ih :
+    ∀ (w : List (Block ι G)) (t : Finset ι),
+      cost w + 1 = cost (p ++ b :: r) → (∀ z ∈ w, Valid t z) → bound q (cost w) < t.card → Success t q w)
+  (bad : ¬Success s q (p ++ b :: r)) :
+  (part s (List.take k b.word) (List.drop k b.word) j).card ≤ bound q (cost (p ++ b :: r) - 1)
+GroupAnd.simultaneous {ι G : Type} (w : List (Block ι G)) (s : Finset ι) (q : ℕ) (good : ∀ z ∈ w, Valid s z)
+  (big : bound q (cost w) < s.card) : Success s q w
+GroupAnd.Pieces.identity {ι G : Type} [Monoid G] {s : Finset ι} {w : Word ι G} (h : Pieces s w)
+  (order : ∀ (g : G), g ^ s.card = 1) : product s w = 1
+GroupAnd.normalize_eval {ι G : Type} [Group G] (a : G) (p : Program ι G) (s : Finset ι) :
+  product s (GroupAnd.normalize a p) * (a * eval (fun x => true) p) = a * eval (flipped s) p
+GroupAnd.rigid_of_and {ι G : Type} [Group G] {p : Program ι G} {accept : Set G} (h : ComputesAND p accept) :
+  Rigid (GroupAnd.normalize 1 p)
+GroupAnd.class_bound {ι G : Type} [Group G] {w : Word ι G} (h : Rigid w) (q : ℕ) (pos : 0 < q)
+  (pow : ∀ (g : G), g ^ q = 1) (s : Finset ι) (a : List G) (same : ∀ x ∈ s, traceOf x w = a) :
+  s.card ≤ bound q (a.length - 1)
+GroupAnd.frequency {ι G : Type} [Group G] [Fintype G] {w : Word ι G} (h : Rigid w) (q : ℕ) (pos : 0 < q)
+  (pow : ∀ (g : G), g ^ q = 1) (s : Finset ι) (r : ℕ) (len : ∀ x ∈ s, (traceOf x w).length = r) :
+  s.card ≤ Fintype.card G ^ r * bound q (r - 1)
+GroupAnd.few {ι G : Type} [Group G] [Fintype G] {w : Word ι G} (h : Rigid w) (q : ℕ) (pos : 0 < q)
+  (pow : ∀ (g : G), g ^ q = 1) (s : Finset ι) (t : ℕ) (len : ∀ x ∈ s, (traceOf x w).length ≤ t) :
+  s.card ≤ budget (Fintype.card G) q t
+GroupAnd.finite_bound {ι G : Type} [Group G] [Fintype G] [Fintype ι] {p : Program ι G} {accept : Set G}
+  (h : ComputesAND p accept) (q : ℕ) (pos : 0 < q) (pow : ∀ (g : G), g ^ q = 1) (t : ℕ) :
+  (Fintype.card ι - budget (Fintype.card G) q t) * (t + 1) ≤ List.length p
+GroupAnd.all_groups {ι G : Type} [Group G] [Fintype G] [Fintype ι] {p : Program ι G} {accept : Set G}
+  (h : ComputesAND p accept) (t : ℕ) :
+  (Fintype.card ι - budget (Fintype.card G) (Fintype.card G) t) * (t + 1) ≤ List.length p
+GroupAnd.exp_budget {g t : ℕ} (hg : 0 < g) (ht : 0 < t) : budget g g t ≤ ((3 * g * g + 1) * t) ^ t
+GroupAnd.cutoff {x C ε : ℝ} (hx' : 1 < x) (hx : 0 < Real.log x) (hc : 0 < C) (he : 0 < ε) (he' : ε ≤ 1)
+  (large : C ≤ ε * Real.log (Real.log x)) :
+  ∃ t, 0 < t ∧ (C * ↑t) ^ t ≤ ε * x ∧ Real.log x ≤ (↑t + 1) * Real.log (Real.log x)
+GroupAnd.length_at {G : Type} [Group G] [Fintype G] {n : ℕ} {p : Program (Fin n) G} {accept : Set G}
+  (h : ComputesAND p accept) (ε : ℝ) (he : 0 < ε) (he' : ε ≤ 1) (hn : 1 < ↑n)
+  (large : ↑(3 * Fintype.card G * Fintype.card G + 1) ≤ ε * Real.log (Real.log ↑n)) :
+  (1 - ε) * ↑n * Real.log ↑n / Real.log (Real.log ↑n) ≤ ↑(List.length p)
+GroupAnd.main (G : Type) [Group G] [Fintype G] (ε : ℝ) (he : 0 < ε) (he' : ε ≤ 1) :
+  ∃ N,
+    ∀ (n : ℕ),
+      N ≤ n →
+        ∀ (p : Program (Fin n) G) (accept : Set G),
+          ComputesAND p accept → (1 - ε) * ↑n * Real.log ↑n / Real.log (Real.log ↑n) ≤ ↑(List.length p)
+'GroupAnd.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GroupAnd.finite_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GroupAnd.main' depends on axioms: [propext, Classical.choice, Quot.sound]
+Local theorem declarations including compiler-generated lemmas
+SparseSelection 2
+Word 20
+Cuts 23
+Length 26
+Estimate 5
+Unsafe compiler placeholders outside the proofs 0
+Replayed 76 theorem declarations from 5 local modules.
+Transitive axioms used by their proofs [propext, Quot.sound, Classical.choice]
